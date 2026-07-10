@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Free AI Model - Text Classifier</title>
+    <script type="module">
+        import { pipeline } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3';
+
+        let classifier = null;
+        const statusEl = document.getElementById('status');
+        const inputEl = document.getElementById('input');
+        const buttonEl = document.getElementById('classify-btn');
+        const resultEl = document.getElementById('result');
+
+        async function loadModel() {
+            statusEl.textContent = 'Loading AI model (first time may take 30s)...';
+            try {
+                classifier = await pipeline('text-classification', 'Xenova/distilbert-base-uncased-finetuned-sst-2-english', {
+                    device: 'webgpu'  // Use GPU if available for 100% efficiency
+                });
+                statusEl.textContent = 'Model loaded! Ready to classify.';
+                buttonEl.disabled = false;
+            } catch (e) {
+                // Fallback to WASM if WebGPU not available
+                try {
+                    classifier = await pipeline('text-classification', 'Xenova/distilbert-base-uncased-finetuned-sst-2-english');
+                    statusEl.textContent = 'Model loaded (CPU mode). Ready!';
+                    buttonEl.disabled = false;
+                } catch (err) {
+                    statusEl.textContent = 'Error loading model: ' + err.message;
+                }
+            }
+        }
+
+        buttonEl.addEventListener('click', async () => {
+            if (!classifier || !inputEl.value.trim()) return;
+            buttonEl.disabled = true;
+            resultEl.textContent = 'Analyzing...';
+            try {
+                const output = await classifier(inputEl.value);
+                resultEl.innerHTML = output.map(o => 
+                    `<div class="result-item"><span class="label">${o.label}</span> <span class="score">${(o.score * 100).toFixed(1)}%</span></div>`
+                ).join('');
+            } catch (e) {
+                resultEl.textContent = 'Error: ' + e.message;
+            }
+            buttonEl.disabled = false;
+        });
+
+        inputEl.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') buttonEl.click();
+        });
+
+        loadModel();
+    </script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: system-ui, sans-serif; background: #0f0f0f; color: #fff; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 2rem; }
+        h1 { font-size: 2rem; margin-bottom: 0.5rem; background: linear-gradient(90deg, #00d2ff, #3a7bd5); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .subtitle { color: #888; margin-bottom: 2rem; }
+        .container { max-width: 600px; width: 100%; }
+        #status { color: #00d2ff; margin-bottom: 1rem; font-size: 0.9rem; }
+        textarea { width: 100%; height: 120px; padding: 1rem; border: 1px solid #333; border-radius: 8px; background: #1a1a1a; color: #fff; font-size: 1rem; resize: vertical; }
+        textarea:focus { outline: none; border-color: #3a7bd5; }
+        button { margin-top: 1rem; padding: 0.8rem 2rem; background: linear-gradient(90deg, #00d2ff, #3a7bd5); border: none; border-radius: 8px; color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; width: 100%; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        button:hover:not(:disabled) { transform: translateY(-1px); }
+        #result { margin-top: 1.5rem; font-size: 1.1rem; min-height: 50px; }
+        .result-item { padding: 0.8rem; margin: 0.5rem 0; background: #1a1a1a; border-radius: 8px; display: flex; justify-content: space-between; }
+        .label { font-weight: 600; text-transform: uppercase; font-size: 0.9rem; }
+        .score { color: #00d2ff; font-weight: 600; }
+        .features { margin-top: 3rem; color: #666; font-size: 0.85rem; text-align: center; }
+    </style>
+</head>
+<body>
+    <h1>AI Text Classifier</h1>
+    <p class="subtitle">100% Free • Runs in Browser • No Server Needed</p>
+    <div class="container">
+        <p id="status">Initializing...</p>
+        <textarea id="input" placeholder="Enter text to analyze sentiment... (e.g., 'I love this product, it works great!')"></textarea>
+        <button id="classify-btn" disabled>Analyze Sentiment</button>
+        <div id="result"></div>
+    </div>
+    <p class="features">Powered by DistilBERT • Hugging Face Transformers.js • WebGPU Accelerated</p>
+</body>
+</html>
